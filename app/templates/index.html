@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tic-tac-toe</title>
-    <script>
+  <script>
     // Đặt theme trước khi vẽ trang để không bị nháy màu
     let theme = null;
     try { theme = localStorage.getItem("theme"); } catch (e) {}
@@ -15,56 +15,66 @@
 </head>
 <body>
 <main>
+  <header>
+    <h1>Tic-tac-toe</h1>
     <button type="button" id="theme-toggle"></button>
-  <h1>Tic-tac-toe</h1>
+  </header>
 
-  <form id="setup" class="card">
-    <label>Chế độ
-      <select id="mode">
-        <option value="bot">Chơi với bot</option>
-        <option value="pvp">2 người chơi</option>
-      </select>
-    </label>
-    <div id="bot-options" class="row">
-      <label>Độ khó
-        <select id="difficulty">
-          <option value="easy">Dễ</option>
-          <option value="medium" selected>Trung bình</option>
-          <option value="hard">Khó</option>
-        </select>
-      </label>
-      <label>Bạn cầm
-        <select id="symbol">
-          <option value="X">X (đi trước)</option>
-          <option value="O">O (đi sau)</option>
-        </select>
-      </label>
-      <label>Tên của bạn <input id="player-name" maxlength="30" placeholder="Người chơi"></label>
-    </div>
-    <div id="pvp-options" class="row" hidden>
-      <label>Người chơi X <input id="player-x" maxlength="30" placeholder="Người chơi 1"></label>
-      <label>Người chơi O <input id="player-o" maxlength="30" placeholder="Người chơi 2"></label>
-    </div>
-    <button>Ván mới</button>
-  </form>
+  <nav id="modes" class="segmented">
+    <button type="button" data-mode="bot">Đấu bot</button>
+    <button type="button" data-mode="pvp">2 người</button>
+    <button type="button" data-mode="online">Online</button>
+  </nav>
 
-  <p id="status" role="status">Chọn chế độ rồi bấm “Ván mới”.</p>
+  <section id="bot-options">
+    <div id="levels" class="segmented">
+      <button type="button" data-level="easy">Dễ</button>
+      <button type="button" data-level="medium">Trung bình</button>
+      <button type="button" data-level="hard">Khó</button>
+    </div>
+  </section>
+
+  <section id="pvp-options" class="card row" hidden>
+    <label>Người chơi 1 <input id="player-x" maxlength="30" placeholder="Người chơi 1"></label>
+    <label>Người chơi 2 <input id="player-o" maxlength="30" placeholder="Người chơi 2"></label>
+  </section>
+
+  <section id="online-options" class="card" hidden>
+    <label>Tên của bạn <input id="online-name" maxlength="30" placeholder="Người chơi"></label>
+    <button type="button" id="create-room" class="primary">Tạo phòng mời bạn</button>
+    <form id="join" class="inline">
+      <input id="room-code" maxlength="6" placeholder="Nhập mã phòng" required autocomplete="off">
+      <button>Vào phòng</button>
+    </form>
+    <div id="room-info" hidden>
+      <p>Mã phòng: <strong id="code-text"></strong></p>
+      <button type="button" id="copy-link">Sao chép link mời</button>
+    </div>
+  </section>
+
+  <div id="score">
+    <div><span id="name-a"></span><strong id="score-a">0</strong></div>
+    <div><span>Hòa</span><strong id="score-draw">0</strong></div>
+    <div><span id="name-b"></span><strong id="score-b">0</strong></div>
+  </div>
+
+  <p id="status" role="status"></p>
   <div id="board"></div>
+  <button type="button" id="again" class="primary">Ván mới</button>
 
-  <section class="card">
-    <h2>Thống kê với bot</h2>
+  <details class="card">
+    <summary>Thống kê</summary>
     <table>
       <thead><tr><th>Độ khó</th><th>Thắng</th><th>Thua</th><th>Hòa</th></tr></thead>
       <tbody id="bot-stats"></tbody>
     </table>
     <p id="pvp-stats"></p>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2>20 ván gần nhất</h2>
-    <p class="hint">Bấm vào một ván để xem lại.</p>
+  <details class="card">
+    <summary>Lịch sử (bấm một ván để xem lại)</summary>
     <ul id="history"></ul>
-  </section>
+  </details>
 </main>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>

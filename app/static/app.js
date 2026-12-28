@@ -1,32 +1,31 @@
 const $ = (id) => document.getElementById(id);
 const LEVELS = { easy: "Dễ", medium: "Trung bình", hard: "Khó" };
-let current = null;   // ván đang chơi
-let busy = false;     // chặn bấm liên tiếp khi đang chờ server
+
+let mode = "bot";
+let level = "medium";
+let current = null;      // ván đang hiển thị
+let room = null;         // { code, token, symbol, ready } khi chơi online
+let mySymbol = "X";      // quân của người chơi (bot) hoặc người chơi 1 (2 người)
+let score = { a: 0, b: 0, draw: 0 };
+let counted = new Set(); // id các ván đã tính tỉ số
+let busy = false;
+let version = 0;         // tăng khi đổi màn chơi, để bỏ qua phản hồi cũ
 let replayTimer = null;
 
 async function api(url, body) {
-  const options = body && {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  };
+  const headers = {};
+  if (room) headers["X-Player-Token"] = room.token;
+  const options = { headers };
+  if (body) {
+    options.method = "POST";
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
   const res = await fetch(url, options);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error);
   return data;
 }
-
-const cells = Array.from({ length: 9 }, (_, i) => {
-  const cell = document.createElement("button");
-  cell.setAttribute("aria-label", `Ô ${i + 1}`);
-  cell.disabled = true;
-  cell.addEventListener("click", () => run(async () => {
-    render(await api(`/api/games/${current.id}/moves`, { position: i }));
-    if (current.winner) await refresh();
-  }));
-  $("board").append(cell);
-  return cell;
-});
 
 async function run(task) {
   if (busy) return;
@@ -35,6 +34,19 @@ async function run(task) {
   catch (err) { $("status").textContent = err.message; }
   finally { busy = false; }
 }
+
+const cells = Array.from({ length: 9 }, (_, i) => {
+  const cell = document.createElement("button");
+  cell.setAttribute("aria-label", `Ô ${i + 1}`);
+  cell.disabled = true;
+  cell.addEventListener("click", () => run(async () => {
+    const started = version;
+    const game = await api(`/api/games/${current.id}/moves`, { position: i });
+    if (started === version) show(game);
+  }));
+  $("board").append(cell);
+  return cell;
+});
 
 function draw(board, winningLine, locked) {
   cells.forEach((cell, i) => {
@@ -53,17 +65,106 @@ function statusText(game) {
   return `Lượt của ${name(game.turn)} (${game.turn})`;
 }
 
-function render(game) {
+function showScore() {
+  const mine = current && (mySymbol === "X" ? current.player_x : current.player_o);
+  const theirs = current && (mySymbol === "X" ? current.player_o : current.player_x);
+  $("name-a").textContent = mine || "Bạn";
+  $("name-b").textContent = theirs || "Đối thủ";
+  $("score-a").textContent = score.a;
+  $("score-b").textContent = score.b;
+  $("score-draw").textContent = score.draw;
+}
+
+function show(game) {
   clearInterval(replayTimer);
   current = game;
-  draw(game.board, game.winning_line, Boolean(game.winner));
-  $("status").textContent = statusText(game);
+  const waiting = room && !room.ready;
+  const notMyTurn = room && game.turn !== room.symbol;
+  draw(game.board, game.winning_line, Boolean(game.winner || waiting || notMyTurn));
+  $("status").textContent = waiting ? "Đang chờ đối thủ vào phòng…" : statusText(game);
+  if (game.winner && !counted.has(game.id)) {
+    counted.add(game.id);
+    const key = game.winner === "draw" ? "draw" : game.winner === mySymbol ? "a" : "b";
+    score[key] += 1;
+    refresh().catch(() => {});
+  }
+  $("again").textContent = game.winner ? "Chơi lại (đổi quân)" : "Ván mới";
+  $("again").hidden = Boolean(room && !game.winner);
+  showScore();
+}
+
+async function newGame() {
+  const started = version;
+  if (current?.winner) mySymbol = mySymbol === "X" ? "O" : "X"; // đổi lượt đi trước
+  let body;
+  if (mode === "bot") {
+    body = { mode, difficulty: level, human_symbol: mySymbol, player_name: "Bạn" };
+  } else {
+    const first = $("player-x").value || "Người chơi 1";
+    const second = $("player-o").value || "Người chơi 2";
+    body = { mode, player_x: mySymbol === "X" ? first : second,
+             player_o: mySymbol === "X" ? second : first };
+  }
+  const game = await api("/api/games", body);
+  if (started === version) show(game);
+}
+
+function reset() {
+  version += 1;
+  clearInterval(replayTimer);
+  room = null;
+  current = null;
+  mySymbol = "X";
+  score = { a: 0, b: 0, draw: 0 };
+  counted = new Set();
+  draw(".........", null, true);
+  showScore();
+  for (const b of $("modes").children) b.classList.toggle("active", b.dataset.mode === mode);
+  for (const b of $("levels").children) b.classList.toggle("active", b.dataset.level === level);
+  $("bot-options").hidden = mode !== "bot";
+  $("pvp-options").hidden = mode !== "pvp";
+  $("online-options").hidden = mode !== "online";
+  $("room-info").hidden = true;
+  $("again").hidden = mode === "online";
+  $("again").textContent = "Ván mới";
+  $("status").textContent = mode === "online" ? "Tạo phòng hoặc nhập mã để vào." : "";
+}
+
+// Đổi chế độ/độ khó thì bắt đầu ngay, kể cả khi request trước chưa xong
+function start() {
+  reset();
+  if (mode !== "online") newGame().catch((err) => { $("status").textContent = err.message; });
+}
+
+function enterRoom(data) {
+  room = { code: data.code, token: data.token || room.token,
+           symbol: data.symbol, ready: data.ready };
+  mySymbol = data.symbol;
+  $("room-info").hidden = false;
+  $("code-text").textContent = data.code;
+  show(data.game);
+}
+
+// Hỏi server mỗi giây để thấy nước đi của đối thủ
+async function poll() {
+  if (room && !busy) {
+    const started = version;
+    try {
+      const data = await api(`/api/rooms/${room.code}`);
+      const changed = !current || data.game.id !== current.id ||
+        data.game.board !== current.board || data.ready !== room.ready;
+      if (started === version && !busy && changed) enterRoom(data);
+    } catch (err) { $("status").textContent = err.message; }
+  }
+  setTimeout(poll, 1000);
 }
 
 async function replay(id) {
+  if (room) throw new Error("Rời phòng online trước khi xem lại ván.");
   const game = await api(`/api/games/${id}`);
   clearInterval(replayTimer);
   current = null;
+  $("again").hidden = false;
   const board = Array(9).fill(".");
   let step = 0;
   draw(board, null, true);
@@ -107,34 +208,53 @@ async function refresh() {
   }));
 }
 
-$("mode").addEventListener("change", () => {
-  const isBot = $("mode").value === "bot";
-  $("bot-options").hidden = !isBot;
-  $("pvp-options").hidden = isBot;
+$("modes").addEventListener("click", (e) => {
+  if (e.target.dataset.mode) { mode = e.target.dataset.mode; start(); }
 });
-
-$("setup").addEventListener("submit", (event) => {
-  event.preventDefault();
+$("levels").addEventListener("click", (e) => {
+  if (e.target.dataset.level) { level = e.target.dataset.level; start(); }
+});
+$("again").addEventListener("click", () => run(async () => {
+  if (!room) return newGame();
+  enterRoom(await api(`/api/rooms/${room.code}/rematch`, {}));
+}));
+$("create-room").addEventListener("click", () => run(async () => {
+  reset();
+  enterRoom(await api("/api/rooms", { name: $("online-name").value }));
+}));
+$("join").addEventListener("submit", (e) => {
+  e.preventDefault();
   run(async () => {
-    const body = $("mode").value === "bot"
-      ? { mode: "bot", difficulty: $("difficulty").value,
-          human_symbol: $("symbol").value, player_name: $("player-name").value }
-      : { mode: "pvp", player_x: $("player-x").value, player_o: $("player-o").value };
-    render(await api("/api/games", body));
+    const code = $("room-code").value.trim();
+    reset();
+    enterRoom(await api(`/api/rooms/${encodeURIComponent(code)}/join`,
+                        { name: $("online-name").value }));
   });
+});
+$("copy-link").addEventListener("click", async () => {
+  const link = `${location.origin}/?room=${room.code}`;
+  try {
+    await navigator.clipboard.writeText(link);
+    $("copy-link").textContent = "Đã sao chép!";
+  } catch (e) {
+    prompt("Sao chép link này:", link); // clipboard bị chặn khi không dùng https
+  }
 });
 
 function showThemeLabel() {
   const dark = document.documentElement.dataset.theme === "dark";
   $("theme-toggle").textContent = dark ? "☀️ Sáng" : "🌙 Tối";
 }
-
 $("theme-toggle").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("theme", next); } catch (e) {}  // nhớ lựa chọn
+  try { localStorage.setItem("theme", next); } catch (e) {}
   showThemeLabel();
 });
 
 showThemeLabel();
-run(refresh);
+const invited = new URLSearchParams(location.search).get("room");
+if (invited) { mode = "online"; $("room-code").value = invited; }
+start();
+refresh().catch(() => {});
+poll();

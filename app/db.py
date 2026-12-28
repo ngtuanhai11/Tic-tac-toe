@@ -26,6 +26,13 @@ CREATE TABLE IF NOT EXISTS moves (
     PRIMARY KEY (game_id, ply),
     UNIQUE (game_id, position)
 );
+CREATE TABLE IF NOT EXISTS rooms (
+    code        TEXT PRIMARY KEY,
+    game_id     INTEGER NOT NULL REFERENCES games(id),
+    host_token  TEXT NOT NULL,
+    guest_token TEXT,
+    host_symbol TEXT NOT NULL DEFAULT 'X'
+);
 """
 
 

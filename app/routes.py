@@ -1,4 +1,5 @@
 """REST API. Server giữ trạng thái ván cờ nên client không thể gian lận."""
+import secrets
 from flask import Blueprint, abort, jsonify, render_template, request
 
 from . import bot, game
@@ -112,10 +113,103 @@ def make_move(game_id):
         abort(409, "Ván đã kết thúc")
     if row["board"][position] != game.EMPTY:
         abort(409, "Ô này đã có người đánh")
+    room = db.execute("SELECT * FROM rooms WHERE game_id = ?", (game_id,)).fetchone()
+    if room is not None:  # ván online: chỉ đúng người, đúng lượt mới được đi
+        if room["guest_token"] is None:
+            abort(409, "Đang chờ đối thủ vào phòng")
+        if seat(room) != row["turn"]:
+            abort(403, "Chưa đến lượt của bạn")
     play_bot(apply_move(row, position))
     db.execute("COMMIT")
     return jsonify(serialize(game_id))
 
+
+
+# ---------- Chơi online bằng mã phòng ----------
+# Bỏ các ký tự dễ nhầm: 0/O, 1/I/L
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def find_room(code):
+    room = get_db().execute("SELECT * FROM rooms WHERE code = ?", (code.upper(),)).fetchone()
+    if room is None:
+        abort(404, "Không tìm thấy phòng")
+    return room
+
+
+def seat(room):
+    """Quân cờ (X/O) của người gửi request, xác định bằng token bí mật."""
+    token = request.headers.get("X-Player-Token")
+    if token and token == room["host_token"]:
+        return room["host_symbol"]
+    if token and token == room["guest_token"]:
+        return game.other(room["host_symbol"])
+    abort(403, "Bạn không ở trong phòng này")
+
+
+def room_view(room, symbol):
+    return {"code": room["code"], "symbol": symbol,
+            "ready": room["guest_token"] is not None,
+            "game": serialize(room["game_id"])}
+
+
+def insert_online_game(player_x, player_o):
+    return get_db().execute(
+        "INSERT INTO games (mode, player_x, player_o) VALUES ('pvp', ?, ?)",
+        (player_x, player_o)).lastrowid
+
+
+@bp.post("/api/rooms")
+def create_room():
+    name = clean_name(json_body().get("name"), "Chủ phòng")
+    token = secrets.token_urlsafe(16)
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
+    while db.execute("SELECT 1 FROM rooms WHERE code = ?", (code,)).fetchone():
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
+    game_id = insert_online_game(name, "Đang chờ…")
+    db.execute("INSERT INTO rooms (code, game_id, host_token) VALUES (?, ?, ?)",
+               (code, game_id, token))
+    db.execute("COMMIT")
+    return jsonify({**room_view(find_room(code), "X"), "token": token}), 201
+
+
+@bp.post("/api/rooms/<code>/join")
+def join_room(code):
+    name = clean_name(json_body().get("name"), "Khách")
+    token = secrets.token_urlsafe(16)
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    room = find_room(code)
+    if room["guest_token"] is not None:
+        abort(409, "Phòng đã đủ 2 người")
+    db.execute("UPDATE rooms SET guest_token = ? WHERE code = ?", (token, room["code"]))
+    db.execute("UPDATE games SET player_o = ? WHERE id = ?", (name, room["game_id"]))
+    db.execute("COMMIT")
+    return jsonify({**room_view(find_room(code), "O"), "token": token})
+
+
+@bp.get("/api/rooms/<code>")
+def get_room(code):
+    room = find_room(code)
+    return jsonify(room_view(room, seat(room)))
+
+
+@bp.post("/api/rooms/<code>/rematch")
+def rematch(code):
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    room = find_room(code)
+    seat(room)
+    old = find_game(room["game_id"])
+    if old["winner"] is not None:  # người kia bấm trước thì không tạo thêm ván
+        game_id = insert_online_game(old["player_o"], old["player_x"])  # đổi quân
+        db.execute("UPDATE rooms SET game_id = ?, host_symbol = ? WHERE code = ?",
+                   (game_id, game.other(room["host_symbol"]), room["code"]))
+    db.execute("COMMIT")
+    room = find_room(code)
+    return jsonify(room_view(room, seat(room)))
 
 @bp.get("/api/history")
 def history():
