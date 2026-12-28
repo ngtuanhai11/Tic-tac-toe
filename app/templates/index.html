@@ -13,11 +13,13 @@
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-<main>
+<body data-user="{{ session.username }}"><main>
   <header>
     <h1>Tic-tac-toe</h1>
     <button type="button" id="theme-toggle"></button>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+      <button>Đăng xuất</button>
+      </form>
   </header>
 
   <nav id="modes" class="segmented">
@@ -40,7 +42,7 @@
   </section>
 
   <section id="online-options" class="card" hidden>
-    <label>Tên của bạn <input id="online-name" maxlength="30" placeholder="Người chơi"></label>
+    <label>Tên của bạn <input id="online-name" maxlength="30" value="{{ session.username }}"></label>
     <button type="button" id="create-room" class="primary">Tạo phòng mời bạn</button>
     <form id="join" class="inline">
       <input id="room-code" maxlength="6" placeholder="Nhập mã phòng" required autocomplete="off">

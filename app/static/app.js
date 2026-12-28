@@ -98,7 +98,7 @@ async function newGame() {
   if (current?.winner) mySymbol = mySymbol === "X" ? "O" : "X"; // đổi lượt đi trước
   let body;
   if (mode === "bot") {
-    body = { mode, difficulty: level, human_symbol: mySymbol, player_name: "Bạn" };
+    body = { mode, difficulty: level, human_symbol: mySymbol, player_name: document.body.dataset.user };
   } else {
     const first = $("player-x").value || "Người chơi 1";
     const second = $("player-o").value || "Người chơi 2";

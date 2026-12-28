@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ "Đăng ký" if register else "Đăng nhập" }} · Tic-tac-toe</title>
+  <script>
+    let theme = null;
+    try { theme = localStorage.getItem("theme"); } catch (e) {}
+    document.documentElement.dataset.theme =
+      theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <header><h1>Tic-tac-toe</h1></header>
+  <form method="post" class="card row">
+    <h2>{{ "Tạo tài khoản" if register else "Đăng nhập để chơi" }}</h2>
+    {% if error %}<p role="alert" style="color:var(--x)">{{ error }}</p>{% endif %}
+    <label>Tên đăng nhập
+      <input name="username" value="{{ username }}" maxlength="20" required autocomplete="username">
+    </label>
+    <label>Mật khẩu
+      <input name="password" type="password" required
+             autocomplete="{{ 'new-password' if register else 'current-password' }}">
+    </label>
+    <button class="primary">{{ "Đăng ký" if register else "Đăng nhập" }}</button>
+    <p style="text-align:center">
+      {% if register %}
+        Đã có tài khoản? <a href="{{ url_for('auth.login', next=next) }}" style="color:var(--accent)">Đăng nhập</a>
+      {% else %}
+        Chưa có tài khoản? <a href="{{ url_for('auth.register', next=next) }}" style="color:var(--accent)">Đăng ký</a>
+      {% endif %}
+    </p>
+  </form>
+</main>
+</body>
+</html>
