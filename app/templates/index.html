@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tic-tac-toe</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <h1>Tic-tac-toe</h1>
+
+  <form id="setup" class="card">
+    <label>Chế độ
+      <select id="mode">
+        <option value="bot">Chơi với bot</option>
+        <option value="pvp">2 người chơi</option>
+      </select>
+    </label>
+    <div id="bot-options" class="row">
+      <label>Độ khó
+        <select id="difficulty">
+          <option value="easy">Dễ</option>
+          <option value="medium" selected>Trung bình</option>
+          <option value="hard">Khó</option>
+        </select>
+      </label>
+      <label>Bạn cầm
+        <select id="symbol">
+          <option value="X">X (đi trước)</option>
+          <option value="O">O (đi sau)</option>
+        </select>
+      </label>
+      <label>Tên của bạn <input id="player-name" maxlength="30" placeholder="Người chơi"></label>
+    </div>
+    <div id="pvp-options" class="row" hidden>
+      <label>Người chơi X <input id="player-x" maxlength="30" placeholder="Người chơi 1"></label>
+      <label>Người chơi O <input id="player-o" maxlength="30" placeholder="Người chơi 2"></label>
+    </div>
+    <button>Ván mới</button>
+  </form>
+
+  <p id="status" role="status">Chọn chế độ rồi bấm “Ván mới”.</p>
+  <div id="board"></div>
+
+  <section class="card">
+    <h2>Thống kê với bot</h2>
+    <table>
+      <thead><tr><th>Độ khó</th><th>Thắng</th><th>Thua</th><th>Hòa</th></tr></thead>
+      <tbody id="bot-stats"></tbody>
+    </table>
+    <p id="pvp-stats"></p>
+  </section>
+
+  <section class="card">
+    <h2>20 ván gần nhất</h2>
+    <p class="hint">Bấm vào một ván để xem lại.</p>
+    <ul id="history"></ul>
+  </section>
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

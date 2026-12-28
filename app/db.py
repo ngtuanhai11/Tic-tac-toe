@@ -1,0 +1,50 @@
+"""Lưu trữ bằng SQLite."""
+import sqlite3
+
+from flask import current_app, g
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS games (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    mode         TEXT NOT NULL CHECK (mode IN ('bot', 'pvp')),
+    difficulty   TEXT CHECK (difficulty IN ('easy', 'medium', 'hard')),
+    human_symbol TEXT CHECK (human_symbol IN ('X', 'O')),
+    player_x     TEXT NOT NULL,
+    player_o     TEXT NOT NULL,
+    board        TEXT NOT NULL DEFAULT '.........',
+    turn         TEXT NOT NULL DEFAULT 'X',
+    winner       TEXT CHECK (winner IN ('X', 'O', 'draw')),
+    created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at  TEXT
+);
+CREATE TABLE IF NOT EXISTS moves (
+    game_id    INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    ply        INTEGER NOT NULL,
+    symbol     TEXT NOT NULL,
+    position   INTEGER NOT NULL CHECK (position BETWEEN 0 AND 8),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (game_id, ply),
+    UNIQUE (game_id, position)
+);
+"""
+
+
+def get_db():
+    if "db" not in g:
+        # isolation_level=None: tự quản lý transaction bằng BEGIN/COMMIT
+        g.db = sqlite3.connect(current_app.config["DATABASE"], isolation_level=None)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys = ON")
+    return g.db
+
+
+def close_db(_error=None):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()  # transaction chưa commit sẽ tự rollback
+
+
+def init_app(app):
+    app.teardown_appcontext(close_db)
+    with app.app_context():
+        get_db().executescript(SCHEMA)
