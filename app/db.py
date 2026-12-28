@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS rooms (
     guest_token TEXT,
     host_symbol TEXT NOT NULL DEFAULT 'X'
 );
+
+CREATE TABLE IF NOT EXISTS hidden_games (
+    username TEXT NOT NULL,
+    game_id  INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    PRIMARY KEY (username, game_id)
+);
 """
 
 

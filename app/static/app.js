@@ -178,7 +178,7 @@ async function poll() {
   setTimeout(poll, 1000);
 }
 
-async function replay(id) {
+async function replay(id, number) {
   if (room) throw new Error("Rời phòng online trước khi xem lại ván.");
   const game = await api(`/api/games/${id}`);
   clearInterval(replayTimer);
@@ -187,7 +187,7 @@ async function replay(id) {
   const board = Array(9).fill(".");
   let step = 0;
   draw(board, null, true);
-  $("status").textContent = `Đang xem lại ván #${id}…`;
+  $("status").textContent = `Đang xem lại ván #${number}…`;
   replayTimer = setInterval(() => {
     const move = game.moves[step++];
     board[move.position] = move.symbol;
@@ -195,7 +195,7 @@ async function replay(id) {
     draw(board, done ? game.winning_line : null, true);
     if (done) {
       clearInterval(replayTimer);
-      $("status").textContent = `Ván #${id}: ${statusText(game)}`;
+      $("status").textContent = `Ván #${number}: ${statusText(game)}`;
     }
   }, 600);
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -220,8 +220,8 @@ async function refresh() {
     const kind = g.mode === "bot" ? `Bot ${LEVELS[g.difficulty]}` : "2 người";
     const outcome = g.winner === "draw" ? "Hòa" : `${g.winner} thắng`;
     // textContent (không dùng innerHTML) để tên người chơi không chèn được mã HTML
-    button.textContent = `#${g.id} · ${g.player_x} vs ${g.player_o} · ${kind} · ${outcome}`;
-    button.addEventListener("click", () => run(() => replay(g.id)));
+    button.textContent = `#${g.number} · ${g.player_x} vs ${g.player_o} · ${kind} · ${outcome}`;
+    button.addEventListener("click", () => run(() => replay(g.id, g.number)));
     item.append(button);
     return item;
   }));
@@ -233,6 +233,11 @@ $("modes").addEventListener("click", (e) => {
 $("levels").addEventListener("click", (e) => {
   if (e.target.dataset.level) { level = e.target.dataset.level; start(); }
 });
+$("clear-history").addEventListener("click", () => run(async () => {
+  if (!confirm("Xóa toàn bộ lịch sử trận đấu của bạn?")) return;
+  await api("/api/history/clear", {});
+  await refresh();
+}));
 $("again").addEventListener("click", () => run(async () => {
   if (!room) return newGame();
   enterRoom(await api(`/api/rooms/${room.code}/rematch`, {}));

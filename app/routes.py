@@ -227,12 +227,24 @@ def rematch(code):
 @bp.get("/api/history")
 def history():
     rows = get_db().execute(
-        "SELECT id, mode, difficulty, player_x, player_o, winner, finished_at "
+        "SELECT id, mode, difficulty, player_x, player_o, winner, finished_at, "
+        "ROW_NUMBER() OVER (ORDER BY finished_at, id) AS number "
         "FROM games WHERE winner IS NOT NULL AND (owner = ? OR guest = ?) "
+        "AND id NOT IN (SELECT game_id FROM hidden_games WHERE username = ?) "
         "ORDER BY finished_at DESC, id DESC LIMIT 20",
-        (session["username"], session["username"]))
+        (session["username"], session["username"], session["username"]))
     return jsonify([dict(r) for r in rows])
 
+@bp.post("/api/history/clear")
+def clear_history():
+    """Ẩn khỏi lịch sử của riêng mình; thống kê và lịch sử của đối thủ giữ nguyên."""
+    json_body()
+    user = session["username"]
+    get_db().execute(
+        "INSERT OR IGNORE INTO hidden_games (username, game_id) "
+        "SELECT ?, id FROM games WHERE winner IS NOT NULL AND (owner = ? OR guest = ?)",
+        (user, user, user))
+    return jsonify([])
 
 @bp.get("/api/stats")
 def stats():
