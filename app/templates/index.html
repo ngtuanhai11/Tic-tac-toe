@@ -4,10 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tic-tac-toe</title>
+    <script>
+    // Đặt theme trước khi vẽ trang để không bị nháy màu
+    let theme = null;
+    try { theme = localStorage.getItem("theme"); } catch (e) {}
+    document.documentElement.dataset.theme =
+      theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 <main>
+    <button type="button" id="theme-toggle"></button>
   <h1>Tic-tac-toe</h1>
 
   <form id="setup" class="card">

@@ -124,4 +124,17 @@ $("setup").addEventListener("submit", (event) => {
   });
 });
 
+function showThemeLabel() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("theme-toggle").textContent = dark ? "☀️ Sáng" : "🌙 Tối";
+}
+
+$("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch (e) {}  // nhớ lựa chọn
+  showThemeLabel();
+});
+
+showThemeLabel();
 run(refresh);
