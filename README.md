@@ -1,7 +1,5 @@
 # Tic-tac-toe Web
 
-Game Tic-tac-toe trên web: backend Python (Flask), database SQLite, giao diện HTML/CSS/JS thuần.
-
 ## Tính năng
 - Chơi với bot, 3 mức độ:
   - **Dễ**: đánh ngẫu nhiên.
