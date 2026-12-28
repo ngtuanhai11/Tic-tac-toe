@@ -1,0 +1,24 @@
+{# Sửa thông tin liên lạc ở 4 dòng dưới. Để "" nếu muốn ẩn icon đó. #}
+{% set facebook = "https://facebook.com/haituan.285.11" %}
+{% set youtube  = "https://youtube.com/@HaiFlow" %}
+{% set phone    = "0349260533" %}
+{% set email    = "iazh285.11@gmail.com" %}
+
+<footer class="contact" aria-label="Liên lạc">
+  {% if facebook %}
+  <a href="{{ facebook }}" target="_blank" rel="noopener noreferrer" title="Facebook" aria-label="Facebook">
+    <i class="fa-brands fa-facebook-f" aria-hidden="true"></i></a>
+  {% endif %}
+  {% if youtube %}
+  <a href="{{ youtube }}" target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube">
+    <i class="fa-brands fa-youtube" aria-hidden="true"></i></a>
+  {% endif %}
+  {% if phone %}
+  <a href="tel:{{ phone }}" title="{{ phone }}" aria-label="Gọi {{ phone }}">
+    <i class="fa-solid fa-phone" aria-hidden="true"></i></a>
+  {% endif %}
+  {% if email %}
+  <a href="mailto:{{ email }}" title="{{ email }}" aria-label="Gửi email tới {{ email }}">
+    <i class="fa-solid fa-envelope" aria-hidden="true"></i></a>
+  {% endif %}
+</footer>

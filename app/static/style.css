@@ -89,3 +89,12 @@ th,td { padding:8px 4px; border-bottom:1px solid var(--line); }
 @keyframes pop { from { font-size:1rem; } }
 @keyframes pulse { to { transform:scale(1.05); } }
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+
+/* Icon liên lạc */
+.contact { display: flex; justify-content: center; gap: 12px; margin: 24px 0 8px; }
+.contact a {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border: 1px solid currentColor; border-radius: 50%;
+  color: inherit; font-size: 18px; text-decoration: none;
+}
+.contact a:hover, .contact a:focus-visible { color: var(--accent); }
