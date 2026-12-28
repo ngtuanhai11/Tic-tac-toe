@@ -18,6 +18,7 @@
   <header>
     <h1>Tic-tac-toe</h1>
     <button type="button" id="theme-toggle"></button>
+        <a href="{{ url_for('auth.change_password') }}" style="color:var(--accent)">Đổi mật khẩu</a>
       <form method="post" action="{{ url_for('auth.logout') }}">
       <button>Đăng xuất</button>
       </form>

@@ -76,6 +76,27 @@ def register():
         return page(True, "Tên đăng nhập đã có người dùng"), 409
     return sign_in(username)
 
+@bp.route("/password", methods=["GET", "POST"])
+def change_password():
+    def show(error=None, done=False):
+        return render_template("password.html", error=error, done=done)
+
+    if request.method == "GET":
+        return show()
+    db = get_db()
+    user = db.execute("SELECT * FROM users WHERE username = ?",
+                      (session["username"],)).fetchone()
+    new = request.form.get("new", "")
+    if user is None or not check_password_hash(user["password_hash"],
+                                               request.form.get("current", "")):
+        return show("Mật khẩu hiện tại không đúng"), 400
+    if len(new) < 6:
+        return show("Mật khẩu mới cần ít nhất 6 ký tự"), 400
+    if new != request.form.get("confirm", ""):
+        return show("Hai lần nhập mật khẩu mới không khớp"), 400
+    db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+               (generate_password_hash(new), user["id"]))
+    return show(done=True)
 
 @bp.post("/logout")
 def logout():

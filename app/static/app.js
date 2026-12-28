@@ -12,6 +12,23 @@ let busy = false;
 let version = 0;         // tăng khi đổi màn chơi, để bỏ qua phản hồi cũ
 let replayTimer = null;
 
+// Nhớ phòng online trong tab này để tải lại trang không mất chỗ
+function saveRoom() {
+  try {
+    if (room) {
+      const user = document.body.dataset.user;
+      sessionStorage.setItem("room", JSON.stringify({ user, code: room.code, token: room.token }));
+    } else sessionStorage.removeItem("room");
+  } catch (e) {}
+}
+
+function savedRoom() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("room"));
+    return saved?.user === document.body.dataset.user ? saved : null;
+  } catch (e) { return null; }
+}
+
 async function api(url, body) {
   const headers = {};
   if (room) headers["X-Player-Token"] = room.token;
@@ -113,6 +130,7 @@ function reset() {
   version += 1;
   clearInterval(replayTimer);
   room = null;
+    saveRoom();
   current = null;
   mySymbol = "X";
   score = { a: 0, b: 0, draw: 0 };
@@ -140,6 +158,7 @@ function enterRoom(data) {
   room = { code: data.code, token: data.token || room.token,
            symbol: data.symbol, ready: data.ready };
   mySymbol = data.symbol;
+    saveRoom();
   $("room-info").hidden = false;
   $("code-text").textContent = data.code;
   show(data.game);
@@ -254,7 +273,18 @@ $("theme-toggle").addEventListener("click", () => {
 
 showThemeLabel();
 const invited = new URLSearchParams(location.search).get("room");
-if (invited) { mode = "online"; $("room-code").value = invited; }
-start();
+const saved = savedRoom();
+if (saved && (!invited || invited.toUpperCase() === saved.code)) {
+  mode = "online";
+  reset();
+  run(async () => {
+    room = { code: saved.code, token: saved.token, ready: false };
+    try { enterRoom(await api(`/api/rooms/${saved.code}`)); }
+    catch (err) { room = null; throw err; }
+  });
+} else {
+  if (invited) { mode = "online"; $("room-code").value = invited; }
+  start();
+}
 refresh().catch(() => {});
 poll();

@@ -1,6 +1,6 @@
 """REST API. Server giữ trạng thái ván cờ nên client không thể gian lận."""
 import secrets
-from flask import Blueprint, abort, jsonify, render_template, request
+from flask import Blueprint, abort, jsonify, render_template, request, session
 
 from . import bot, game
 from .db import get_db
@@ -30,8 +30,15 @@ def find_game(game_id):
     return row
 
 
+def check_player(row):
+    """Chỉ người tạo ván hoặc khách trong phòng mới được xem và đi."""
+    if session["username"] not in (row["owner"], row["guest"]):
+        abort(404, "Không tìm thấy ván chơi")
+
+
 def serialize(game_id):
     data = dict(find_game(game_id))
+    del data["owner"], data["guest"]
     data["winning_line"] = game.winning_line(data["board"])
     data["moves"] = [dict(m) for m in get_db().execute(
         "SELECT ply, symbol, position FROM moves WHERE game_id = ? ORDER BY ply",
@@ -88,8 +95,9 @@ def create_game():
     db = get_db()
     db.execute("BEGIN IMMEDIATE")
     game_id = db.execute(
-        "INSERT INTO games (mode, difficulty, human_symbol, player_x, player_o) "
-        "VALUES (?, ?, ?, ?, ?)", (mode, difficulty, human, *players)).lastrowid
+        "INSERT INTO games (mode, difficulty, human_symbol, player_x, player_o, owner) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (mode, difficulty, human, *players, session["username"])).lastrowid
     play_bot(find_game(game_id))  # bot cầm X thì đi trước
     db.execute("COMMIT")
     return jsonify(serialize(game_id)), 201
@@ -97,6 +105,7 @@ def create_game():
 
 @bp.get("/api/games/<int:game_id>")
 def get_game(game_id):
+    check_player(find_game(game_id))
     return jsonify(serialize(game_id))
 
 
@@ -109,6 +118,7 @@ def make_move(game_id):
     db = get_db()
     db.execute("BEGIN IMMEDIATE")  # khóa ghi để hai request không đi trùng lượt
     row = find_game(game_id)
+    check_player(row)
     if row["winner"] is not None:
         abort(409, "Ván đã kết thúc")
     if row["board"][position] != game.EMPTY:
@@ -153,10 +163,11 @@ def room_view(room, symbol):
             "game": serialize(room["game_id"])}
 
 
-def insert_online_game(player_x, player_o):
+def insert_online_game(player_x, player_o, owner, guest=None):
     return get_db().execute(
-        "INSERT INTO games (mode, player_x, player_o) VALUES ('pvp', ?, ?)",
-        (player_x, player_o)).lastrowid
+        "INSERT INTO games (mode, player_x, player_o, owner, guest) "
+        "VALUES ('pvp', ?, ?, ?, ?)",
+        (player_x, player_o, owner, guest)).lastrowid
 
 
 @bp.post("/api/rooms")
@@ -168,7 +179,7 @@ def create_room():
     code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
     while db.execute("SELECT 1 FROM rooms WHERE code = ?", (code,)).fetchone():
         code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
-    game_id = insert_online_game(name, "Đang chờ…")
+    game_id = insert_online_game(name, "Đang chờ…", session["username"])    
     db.execute("INSERT INTO rooms (code, game_id, host_token) VALUES (?, ?, ?)",
                (code, game_id, token))
     db.execute("COMMIT")
@@ -185,7 +196,8 @@ def join_room(code):
     if room["guest_token"] is not None:
         abort(409, "Phòng đã đủ 2 người")
     db.execute("UPDATE rooms SET guest_token = ? WHERE code = ?", (token, room["code"]))
-    db.execute("UPDATE games SET player_o = ? WHERE id = ?", (name, room["game_id"]))
+    db.execute("UPDATE games SET player_o = ?, guest = ? WHERE id = ?",
+               (name, session["username"], room["game_id"]))    
     db.execute("COMMIT")
     return jsonify({**room_view(find_room(code), "O"), "token": token})
 
@@ -204,7 +216,8 @@ def rematch(code):
     seat(room)
     old = find_game(room["game_id"])
     if old["winner"] is not None:  # người kia bấm trước thì không tạo thêm ván
-        game_id = insert_online_game(old["player_o"], old["player_x"])  # đổi quân
+        game_id = insert_online_game(old["player_o"], old["player_x"],  # đổi quân
+            old["owner"], old["guest"])
         db.execute("UPDATE rooms SET game_id = ?, host_symbol = ? WHERE code = ?",
                    (game_id, game.other(room["host_symbol"]), room["code"]))
     db.execute("COMMIT")
@@ -215,7 +228,9 @@ def rematch(code):
 def history():
     rows = get_db().execute(
         "SELECT id, mode, difficulty, player_x, player_o, winner, finished_at "
-        "FROM games WHERE winner IS NOT NULL ORDER BY finished_at DESC, id DESC LIMIT 20")
+        "FROM games WHERE winner IS NOT NULL AND (owner = ? OR guest = ?) "
+        "ORDER BY finished_at DESC, id DESC LIMIT 20",
+        (session["username"], session["username"]))
     return jsonify([dict(r) for r in rows])
 
 
@@ -225,8 +240,8 @@ def stats():
     bot_stats = {d: {"win": 0, "loss": 0, "draw": 0} for d in bot.DIFFICULTIES}
     for row in db.execute(
             "SELECT difficulty, human_symbol, winner, COUNT(*) AS n FROM games "
-            "WHERE mode = 'bot' AND winner IS NOT NULL "
-            "GROUP BY difficulty, human_symbol, winner"):
+            "WHERE mode = 'bot' AND winner IS NOT NULL AND owner = ? "
+            "GROUP BY difficulty, human_symbol, winner", (session["username"],)):
         if row["winner"] == "draw":
             key = "draw"
         else:
@@ -236,6 +251,7 @@ def stats():
     pvp = {"X": 0, "O": 0, "draw": 0}
     for row in db.execute(
             "SELECT winner, COUNT(*) AS n FROM games "
-            "WHERE mode = 'pvp' AND winner IS NOT NULL GROUP BY winner"):
+            "WHERE mode = 'pvp' AND winner IS NOT NULL AND (owner = ? OR guest = ?) "
+            "GROUP BY winner", (session["username"], session["username"])):
         pvp[row["winner"]] = row["n"]
     return jsonify({"bot": bot_stats, "pvp": pvp})

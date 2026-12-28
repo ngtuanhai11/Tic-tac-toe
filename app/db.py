@@ -55,3 +55,12 @@ def init_app(app):
     app.teardown_appcontext(close_db)
     with app.app_context():
         get_db().executescript(SCHEMA)
+        add_owner_columns()
+
+def add_owner_columns():
+    """Database cũ chưa có cột chủ ván thì thêm vào, giữ nguyên dữ liệu."""
+    db = get_db()
+    existing = {row["name"] for row in db.execute("PRAGMA table_info(games)")}
+    for column in ("owner", "guest"):
+        if column not in existing:
+            db.execute(f"ALTER TABLE games ADD COLUMN {column} TEXT")
