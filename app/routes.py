@@ -249,11 +249,13 @@ def clear_history():
 @bp.get("/api/stats")
 def stats():
     db = get_db()
+    user = session["username"]
+    hidden = "AND id NOT IN (SELECT game_id FROM hidden_games WHERE username = ?) "
     bot_stats = {d: {"win": 0, "loss": 0, "draw": 0} for d in bot.DIFFICULTIES}
     for row in db.execute(
             "SELECT difficulty, human_symbol, winner, COUNT(*) AS n FROM games "
-            "WHERE mode = 'bot' AND winner IS NOT NULL AND owner = ? "
-            "GROUP BY difficulty, human_symbol, winner", (session["username"],)):
+            "WHERE mode = 'bot' AND winner IS NOT NULL AND owner = ? " + hidden +
+            "GROUP BY difficulty, human_symbol, winner", (user, user)):
         if row["winner"] == "draw":
             key = "draw"
         else:
@@ -263,7 +265,7 @@ def stats():
     pvp = {"X": 0, "O": 0, "draw": 0}
     for row in db.execute(
             "SELECT winner, COUNT(*) AS n FROM games "
-            "WHERE mode = 'pvp' AND winner IS NOT NULL AND (owner = ? OR guest = ?) "
-            "GROUP BY winner", (session["username"], session["username"])):
+            "WHERE mode = 'pvp' AND winner IS NOT NULL AND (owner = ? OR guest = ?) " + hidden +
+            "GROUP BY winner", (user, user, user)):
         pvp[row["winner"]] = row["n"]
     return jsonify({"bot": bot_stats, "pvp": pvp})

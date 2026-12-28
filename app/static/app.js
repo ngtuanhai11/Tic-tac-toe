@@ -206,8 +206,10 @@ async function refresh() {
 
   $("bot-stats").replaceChildren(...Object.entries(LEVELS).map(([key, label]) => {
     const row = document.createElement("tr");
-    for (const value of [label, stats.bot[key].win, stats.bot[key].loss, stats.bot[key].draw]) {
-      row.insertCell().textContent = value;
+    const { win, loss, draw } = stats.bot[key];
+    const total = win + loss + draw;
+    const rate = total ? `${Math.round((win / total) * 100)}%` : "–";
+    for (const value of [label, win, loss, draw, rate]) {      row.insertCell().textContent = value;
     }
     return row;
   }));
@@ -234,7 +236,7 @@ $("levels").addEventListener("click", (e) => {
   if (e.target.dataset.level) { level = e.target.dataset.level; start(); }
 });
 $("clear-history").addEventListener("click", () => run(async () => {
-  if (!confirm("Xóa toàn bộ lịch sử trận đấu của bạn?")) return;
+  if (!confirm("Xóa toàn bộ lịch sử và thống kê của bạn?")) return;
   await api("/api/history/clear", {});
   await refresh();
 }));
